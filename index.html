@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>小一加減應用題小挑戰</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Noto Sans TC -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #fff7ed; /* 溫和的淡黃橙色背景 */
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        /* 拖拉與放置槽樣式 */
+        .drop-slot {
+            min-width: 64px;
+            min-height: 56px;
+            border: 3px dashed #fb923c;
+            background-color: #fffaf0;
+            border-radius: 12px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: #ea580c;
+            margin: 0 4px;
+            padding: 4px 12px;
+            transition: all 0.2s ease;
+            cursor: pointer;
+            box-shadow: inset 0 2px 4px rgba(0,0,0,0.05);
+        }
+
+        .drop-slot.active-target {
+            border-color: #f97316;
+            background-color: #ffedd5;
+            transform: scale(1.05);
+        }
+
+        .drop-slot.filled {
+            border-style: solid;
+            border-color: #f97316;
+            background-color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(249, 115, 22, 0.2);
+        }
+
+        /* 詞牌與數字卡片樣式 */
+        .draggable-tile {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #ffffff 0%, #ffedd5 100%);
+            border: 2.5px solid #f97316;
+            border-radius: 12px;
+            font-size: 1.25rem;
+            font-weight: 700;
+            color: #c2410c;
+            cursor: grab;
+            box-shadow: 0 4px 6px rgba(249, 115, 22, 0.15);
+            transition: all 0.15s ease;
+            touch-action: none;
+        }
+
+        .draggable-tile:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 12px rgba(249, 115, 22, 0.25);
+            border-color: #ea580c;
+        }
+
+        .draggable-tile:active {
+            cursor: grabbing;
+            transform: scale(0.96);
+        }
+
+        .draggable-tile.used {
+            opacity: 0.35;
+            pointer-events: none;
+            filter: grayscale(0.5);
+        }
+
+        /* 按鈕視覺樣式 */
+        .btn-action {
+            transition: all 0.2s ease;
+            box-shadow: 0 4px 0px rgba(0,0,0,0.15);
+        }
+        .btn-action:active {
+            transform: translateY(2px);
+            box-shadow: 0 2px 0px rgba(0,0,0,0.15);
+        }
+
+        /* 動畫 */
+        @keyframes pulse-success {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.08); }
+        }
+        .animate-success {
+            animation: pulse-success 0.6s ease-in-out;
+        }
+
+        /* 自訂滾動條 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #fff7ed;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #fdba74;
+            border-radius: 10px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #fb923c;
+        }
+    </style>
+</head>
+<body class="min-h-screen p-3 sm:p-6 flex flex-col items-center justify-center">
+
+    <!-- 外層容器：根據要求，使用「橙色邊框」及「白色背景」包圍著所有內容 -->
+    <div class="w-full max-w-4xl bg-white border-4 border-orange-400 rounded-3xl p-4 sm:p-8 shadow-2xl flex flex-col relative overflow-hidden">
+        
+        <!-- 頂部頁籤與計分區域 -->
+        <header class="flex flex-col md:flex-row justify-between items-center pb-4 mb-4 border-b-2 border-orange-100 gap-3">
+            <div class="flex items-center gap-3">
+                <span class="text-3xl sm:text-4xl">✏️</span>
+                <div>
+                    <h1 class="text-2xl sm:text-3xl font-extrabold text-orange-600 tracking-wide">小一加減應用題小挑戰</h1>
+                    <p class="text-sm text-amber-700 font-medium">看清題目 ‧ 釐清關係 ‧ 列出正確算式</p>
+                </div>
+            </div>
+
+            <!-- 計分與關卡進度 -->
+            <div class="flex items-center gap-3 bg-amber-50 px-4 py-2 rounded-2xl border-2 border-amber-200">
+                <div class="flex items-center gap-1 text-lg font-bold text-amber-800">
+                    <span>🏆 得分：</span>
+                    <span id="score-display" class="text-2xl text-orange-600 font-black">0</span>
+                    <span class="text-xs text-amber-600">分</span>
+                </div>
+                <div class="h-6 w-0.5 bg-amber-200"></div>
+                <div class="flex items-center gap-1 text-sm font-bold text-amber-800">
+                    <span>進度：</span>
+                    <span id="current-q-num" class="text-orange-600">1</span>/<span id="total-q-num">5</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- 題目切換分頁按鈕導覽 -->
+        <div class="flex items-center justify-between mb-4 flex-wrap gap-2">
+            <div class="flex gap-2" id="question-tabs">
+                <!-- 由 JS 動態生成題目切換鈕 -->
+            </div>
+            
+            <div class="flex gap-2">
+                <button onclick="changeDisplayMode('all')" id="btn-mode-all" class="px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-500 text-white shadow transition">完整兩階段</button>
+                <button onclick="changeDisplayMode('eq-only')" id="btn-mode-eq" class="px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-100 text-orange-700 hover:bg-orange-200 transition">只列算式</button>
+            </div>
+        </div>
+
+        <!-- 題目卡片區 -->
+        <div class="bg-gradient-to-r from-orange-50 to-amber-50 border-2 border-orange-200 rounded-2xl p-5 mb-6 relative shadow-inner">
+            <div class="flex items-start gap-4">
+                <span class="bg-orange-500 text-white font-black rounded-xl text-lg px-3 py-1 shadow mt-0.5 shrink-0" id="q-badge">第 1 題</span>
+                <div class="flex-grow">
+                    <p class="text-xl sm:text-2xl font-bold text-gray-800 leading-relaxed" id="question-text">
+                        <!-- 題目文字由 JS 動態填寫 -->
+                    </p>
+                    <div id="question-hint" class="mt-2 text-sm text-orange-700 font-medium flex items-center gap-1">
+                        💡 提示：讀完題目後，想一想要求的是「共有」還是「相差」？
+                    </div>
+                </div>
+                <button onclick="speakQuestion()" title="朗讀題目" class="p-2.5 bg-white border-2 border-orange-300 rounded-xl hover:bg-orange-100 text-orange-600 transition shadow-sm text-xl shrink-0">
+                    🔊
+                </button>
+            </div>
+        </div>
+
+        <!-- 第一階段：文字解讀關係 (可依模式顯示/隱藏) -->
+        <div class="space-y-6 flex-grow" id="stages-container">
+            <div class="bg-amber-50/70 border-2 border-amber-300 rounded-2xl p-4 sm:p-5 shadow-sm relative" id="stage-1-workspace">
+                <div class="flex items-center justify-between mb-3 border-b border-amber-200 pb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-amber-500 text-white text-xs font-bold px-2.5 py-1 rounded-md">第一步</span>
+                        <h2 class="font-bold text-amber-900 text-base sm:text-lg">請選擇適當的解題文字概念：</h2>
+                    </div>
+                    <span class="text-xs text-amber-700">（拖拉或點擊下方標籤填入）</span>
+                </div>
+
+                <!-- 填空列 1 -->
+                <div class="flex flex-wrap items-center justify-center gap-2 py-3 min-h-[64px]" id="stage1-slots-container">
+                    <!-- 填空 Slot 由 JS 動態依題目生成 -->
+                </div>
+
+                <!-- 第一階段 字牌庫 -->
+                <div class="mt-3 pt-3 border-t border-amber-200/60">
+                    <div class="text-xs font-bold text-amber-700 mb-2">選項牌庫：</div>
+                    <div class="flex flex-wrap gap-2 justify-center" id="stage1-word-bank">
+                        <!-- 字牌選項由 JS 動態填入 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 第二階段：列寫算式 -->
+            <div class="bg-orange-50/70 border-2 border-orange-300 rounded-2xl p-4 sm:p-5 shadow-sm relative" id="stage-2-workspace">
+                <div class="flex items-center justify-between mb-3 border-b border-orange-200 pb-2">
+                    <div class="flex items-center gap-2">
+                        <span class="bg-orange-600 text-white text-xs font-bold px-2.5 py-1 rounded-md">第二步</span>
+                        <h2 class="font-bold text-orange-950 text-base sm:text-lg">請拖拉或點選數字與符號，列出完整算式：</h2>
+                    </div>
+                </div>
+
+                <!-- 算式填空區 -->
+                <div class="flex flex-wrap items-center justify-center gap-2 sm:gap-3 py-4" id="equation-row">
+                    <div class="drop-slot" data-slot="eq1" data-stage="2">?</div>
+                    <div class="drop-slot" data-slot="eqOp" data-stage="2" style="min-width: 56px;">?</div>
+                    <div class="drop-slot" data-slot="eq2" data-stage="2">?</div>
+                    <span class="text-3xl font-extrabold text-orange-700 mx-1">=</span>
+                    <div class="drop-slot" data-slot="eqAns" data-stage="2">?</div>
+                    <span class="text-lg font-bold text-gray-700 ml-1" id="unit-label">(個)</span>
+                </div>
+
+                <!-- 第二階段 數字與符號牌庫 -->
+                <div class="mt-3 pt-3 border-t border-orange-200/60">
+                    <div class="text-xs font-bold text-orange-700 mb-2">數字與符號庫：</div>
+                    <div class="flex flex-wrap gap-2 justify-center" id="drag-word-bank-math">
+                        <!-- 數字與運算符號由 JS 生成 -->
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 操作按鈕列 -->
+        <div class="mt-6 flex flex-wrap justify-between items-center gap-3 pt-4 border-t-2 border-orange-100">
+            <div class="flex gap-2">
+                <button onclick="resetCurrentQuestion()" class="btn-action px-4 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 border border-gray-300 rounded-xl font-bold text-sm flex items-center gap-1.5">
+                    重設算式 🔄
+                </button>
+                <button onclick="showHintModal()" class="btn-action px-4 py-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 border border-amber-300 rounded-xl font-bold text-sm flex items-center gap-1.5">
+                    解題提示 💡
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="verifyAnswer()" class="btn-action px-6 py-2.5 bg-gradient-to-r from-orange-500 to-amber-500 hover:from-orange-600 hover:to-amber-600 text-white rounded-xl font-extrabold text-base shadow-lg flex items-center gap-2">
+                    驗算答案 ✔️
+                </button>
+                <button onclick="nextQuestion()" id="btn-next-q" class="btn-action px-5 py-2.5 bg-green-500 hover:bg-green-600 text-white rounded-xl font-bold text-sm flex items-center gap-1 hidden">
+                    下一題 ➡️
+                </button>
+            </div>
+        </div>
+
+        <!-- 提示對話框 Modal -->
+        <div id="hint-modal" class="fixed inset-0 bg-black/40 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+            <div class="bg-white border-4 border-amber-400 rounded-3xl p-6 max-w-md w-full shadow-2xl relative animate-success">
+                <button onclick="closeHintModal()" class="absolute top-4 right-4 text-gray-400 hover:text-gray-600 text-2xl font-bold">&times;</button>
+                <h3 class="text-xl font-extrabold text-amber-600 mb-3 flex items-center gap-2">💡 解題小錦囊</h3>
+                <div id="modal-hint-body" class="text-gray-700 leading-relaxed text-base bg-amber-50 p-4 rounded-2xl border border-amber-200 mb-4">
+                    <!-- 提示動態填入 -->
+                </div>
+                <div class="flex justify-end">
+                    <button onclick="closeHintModal()" class="px-5 py-2 bg-amber-500 hover:bg-amber-600 text-white rounded-xl font-bold shadow">知道了！</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 最終結果結算 Modal -->
+        <div id="result-modal" class="fixed inset-0 bg-black/50 backdrop-blur-md hidden flex items-center justify-center z-50 p-4">
+            <div class="bg-white border-4 border-orange-500 rounded-3xl p-8 max-w-lg w-full text-center shadow-2xl relative">
+                <div class="text-6xl mb-3">🎉</div>
+                <h2 class="text-3xl font-black text-orange-600 mb-2">完成所有挑戰！</h2>
+                <p class="text-gray-600 text-lg mb-4">你在小一應用題挑戰中獲得了：</p>
+                <div class="bg-orange-50 p-4 rounded-2xl border-2 border-orange-200 mb-6 inline-block w-full">
+                    <div class="text-4xl font-black text-orange-600 mb-1"><span id="final-score">100</span> 分</div>
+                    <div class="text-2xl" id="star-rating">⭐⭐⭐⭐⭐</div>
+                </div>
+                <div class="flex justify-center gap-4">
+                    <button onclick="restartAll()" class="px-6 py-3 bg-orange-500 hover:bg-orange-600 text-white rounded-2xl font-extrabold text-lg shadow-lg btn-action">
+                        重新挑戰 🔁
+                    </button>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // 題庫資料 (小一常考加減比較與應用題)
+        const questionsData = [
+            {
+                id: 1,
+                title: "比較題 (求相差)",
+                text: "媽媽買了 8 個蘋果，爸爸買了 5 個蘋果。爸爸比媽媽少多少個蘋果？",
+                unit: "個",
+                stage1: {
+                    slots: [
+                        { key: "s1_a", label: "項目 A" },
+                        { key: "s1_op", label: "關係" },
+                        { key: "s1_b", label: "項目 B" }
+                    ],
+                    correct: {
+                        "s1_a": "媽媽的蘋果",
+                        "s1_op": "減去 (-)",
+                        "s1_b": "爸爸的蘋果"
+                    },
+                    options: ["媽媽的蘋果", "爸爸的蘋果", "蘋果總數", "加上 (+)", "減去 (-)"]
+                },
+                stage2: {
+                    eq1: "8",
+                    eqOp: "-",
+                    eq2: "5",
+                    eqAns: "3",
+                    numbers: ["8", "5", "3", "13", "+", "-"]
+                },
+                hint: "「少多少」是求兩者的<b>相差</b>，要用<b>大數減去小數</b>（減法）喔！"
+            },
+            {
+                id: 2,
+                title: "比較題 (求更多)",
+                text: "小明有 9 支鉛筆，小紅比小明多 4 支。小紅有多少支鉛筆？",
+                unit: "支",
+                stage1: {
+                    slots: [
+                        { key: "s1_a", label: "基準" },
+                        { key: "s1_op", label: "關係" },
+                        { key: "s1_b", label: "相差" }
+                    ],
+                    correct: {
+                        "s1_a": "小明的鉛筆",
+                        "s1_op": "加上 (+)",
+                        "s1_b": "多的數量"
+                    },
+                    options: ["小明的鉛筆", "多的數量", "少了的數量", "加上 (+)", "減去 (-)"]
+                },
+                stage2: {
+                    eq1: "9",
+                    eqOp: "+",
+                    eq2: "4",
+                    eqAns: "13",
+                    numbers: ["9", "4", "13", "5", "+", "-"]
+                },
+                hint: "小紅比小明「多」，代表小紅的鉛筆數量比較大，要用<b>加法</b>計算！"
+            },
+            {
+                id: 3,
+                title: "合與分 (求共有)",
+                text: "哥哥有 15 粒糖果，弟弟有 7 粒糖果。哥哥和弟弟共有糖果多少粒？",
+                unit: "粒",
+                stage1: {
+                    slots: [
+                        { key: "s1_a", label: "部分 A" },
+                        { key: "s1_op", label: "關係" },
+                        { key: "s1_b", label: "部分 B" }
+                    ],
+                    correct: {
+                        "s1_a": "哥哥的糖果",
+                        "s1_op": "加上 (+)",
+                        "s1_b": "弟弟的糖果"
+                    },
+                    options: ["哥哥的糖果", "弟弟的糖果", "相差數量", "加上 (+)", "減去 (-)"]
+                },
+                stage2: {
+                    eq1: "15",
+                    eqOp: "+",
+                    eq2: "7",
+                    eqAns: "22",
+                    numbers: ["15", "7", "22", "8", "+", "-"]
+                },
+                hint: "求「共有」多少，要把哥哥和弟弟的糖果<b>合起來</b>（用加法）。"
+            },
+            {
+                id: 4,
+                title: "應用題 (求餘下)",
+                text: "樹上有 14 隻小鳥，飛走了 6 隻。樹上還餘下小鳥多少隻？",
+                unit: "隻",
+                stage1: {
+                    slots: [
+                        { key: "s1_a", label: "原本" },
+                        { key: "s1_op", label: "關係" },
+                        { key: "s1_b", label: "飛走" }
+                    ],
+                    correct: {
+                        "s1_a": "原本的小鳥",
+                        "s1_op": "減去 (-)",
+                        "s1_b": "飛走的小鳥"
+                    },
+                    options: ["原本的小鳥", "飛走的小鳥", "又飛來的小鳥", "加上 (+)", "減去 (-)"]
+                },
+                stage2: {
+                    eq1: "14",
+                    eqOp: "-",
+                    eq2: "6",
+                    eqAns: "8",
+                    numbers: ["14", "6", "8", "20", "+", "-"]
+                },
+                hint: "小鳥飛走了，樹上的數量會<b>減少</b>，所以要用<b>減法</b>。 原本 - 飛走 = 餘下"
+            },
+            {
+                id: 5,
+                title: "應用題 (求現在)",
+                text: "公園裏有 12 個小朋友在玩耍，後來又來了 5 個。現在共有小朋友多少個？",
+                unit: "個",
+                stage1: {
+                    slots: [
+                        { key: "s1_a", label: "原本" },
+                        { key: "s1_op", label: "關係" },
+                        { key: "s1_b", label: "後來" }
+                    ],
+                    correct: {
+                        "s1_a": "原本的小朋友",
+                        "s1_op": "加上 (+)",
+                        "s1_b": "新來的小朋友"
+                    },
+                    options: ["原本的小朋友", "新來的小朋友", "離開的小朋友", "加上 (+)", "減去 (-)"]
+                },
+                stage2: {
+                    eq1: "12",
+                    eqOp: "+",
+                    eq2: "5",
+                    eqAns: "17",
+                    numbers: ["12", "5", "17", "7", "+", "-"]
+                },
+                hint: "「又來了」代表人數<b>增加</b>，求現在共有多少人要用<b>加法</b>！"
+            }
+        ];
+
+        let currentQuestionIndex = 0;
+        let userAnswers = {}; // 儲存當前題目的填空答案
+        let scores = Array(questionsData.length).fill(0);
+        let displayMode = 'all'; // 'all' 或 'eq-only'
+        let selectedTileData = null; // 支援觸控與點選填入
+
+        window.onload = function() {
+            renderQuestionTabs();
+            loadQuestion(0);
+        };
+
+        // 渲染頂部題目分頁鈕
+        function renderQuestionTabs() {
+            const container = document.getElementById('question-tabs');
+            container.innerHTML = '';
+            questionsData.forEach((q, idx) => {
+                const btn = document.createElement('button');
+                btn.className = `px-3.5 py-1.5 rounded-xl text-sm font-bold border-2 transition ${
+                    idx === currentQuestionIndex 
+                    ? 'bg-orange-500 border-orange-600 text-white shadow-md' 
+                    : 'bg-white border-orange-200 text-orange-700 hover:bg-orange-50'
+                }`;
+                btn.innerText = `第 ${idx + 1} 題`;
+                btn.onclick = () => loadQuestion(idx);
+                container.appendChild(btn);
+            });
+            document.getElementById('total-q-num').innerText = questionsData.length;
+        }
+
+        // 載入指定題目
+        function loadQuestion(index) {
+            currentQuestionIndex = index;
+            const q = questionsData[index];
+            userAnswers = {};
+
+            // 更新頁籤與標題 UI
+            renderQuestionTabs();
+            document.getElementById('q-badge').innerText = `第 ${q.id} 題 (${q.title})`;
+            document.getElementById('question-text').innerText = q.text;
+            document.getElementById('unit-label').innerText = `(${q.unit})`;
+            document.getElementById('current-q-num').innerText = index + 1;
+            document.getElementById('btn-next-q').classList.add('hidden');
+
+            // 渲染第一階段 (解讀關係)
+            renderStage1(q);
+
+            // 渲染第二階段 (算式填空與牌庫)
+            renderStage2(q);
+
+            // 重置填空槽狀態
+            resetSlotsUI();
+        }
+
+        function renderStage1(q) {
+            const slotsContainer = document.getElementById('stage1-slots-container');
+            const bankContainer = document.getElementById('stage1-word-bank');
+            slotsContainer.innerHTML = '';
+            bankContainer.innerHTML = '';
+
+            // 生成 Slots
+            q.stage1.slots.forEach(slot => {
+                const slotDiv = document.createElement('div');
+                slotDiv.className = 'drop-slot';
+                slotDiv.dataset.slot = slot.key;
+                slotDiv.dataset.stage = '1';
+                slotDiv.innerText = slot.label;
+                slotDiv.onclick = () => handleSlotClick(slot.key, '1');
+                setupDropTarget(slotDiv);
+                slotsContainer.appendChild(slotDiv);
+
+                // 若非最後一個 slot，可加上輔助視覺標籤
+                if (slot.key === 's1_b') {
+                    const equalSign = document.createElement('span');
+                    equalSign.className = 'text-2xl font-bold text-amber-700 mx-1';
+                    equalSign.innerText = '= 答案意義';
+                    slotsContainer.appendChild(equalSign);
+                }
+            });
+
+            // 生成 Word Bank 牌庫
+            q.stage1.options.forEach((optText, i) => {
+                const tile = createDraggableTile(optText, `s1_opt_${i}`, '1');
+                bankContainer.appendChild(tile);
+            });
+        }
+
+        function renderStage2(q) {
+            const bankContainer = document.getElementById('drag-word-bank-math');
+            bankContainer.innerHTML = '';
+
+            // 設置算式 Slots 點擊與拖放事件
+            document.querySelectorAll('#stage-2-workspace .drop-slot').forEach(slotDiv => {
+                slotDiv.innerText = '?';
+                slotDiv.classList.remove('filled');
+                slotDiv.onclick = () => handleSlotClick(slotDiv.dataset.slot, '2');
+                setupDropTarget(slotDiv);
+            });
+
+            // 生成數字與符號庫
+            q.stage2.numbers.forEach((val, i) => {
+                const tile = createDraggableTile(val, `s2_opt_${i}`, '2');
+                bankContainer.appendChild(tile);
+            });
+        }
+
+        // 創建可拖拉/點選卡片
+        function createDraggableTile(text, id, stage) {
+            const tile = document.createElement('div');
+            tile.className = 'draggable-tile';
+            tile.innerText = text;
+            tile.dataset.id = id;
+            tile.dataset.val = text;
+            tile.dataset.stage = stage;
+            tile.draggable = true;
+
+            // HTML5 Drag and Drop
+            tile.ondragstart = (e) => {
+                e.dataTransfer.setData('text/plain', JSON.stringify({ id, text, stage }));
+                tile.classList.add('opacity-50');
+            };
+            tile.ondragend = () => {
+                tile.classList.remove('opacity-50');
+            };
+
+            // 點選支援 (適用於流暢觸控)
+            tile.onclick = () => {
+                if (tile.classList.contains('used')) return;
+                
+                // 取消先前選取
+                document.querySelectorAll('.draggable-tile').forEach(t => t.classList.remove('ring-4', 'ring-orange-400'));
+                
+                selectedTileData = { id, text, stage, tileElement: tile };
+                tile.classList.add('ring-4', 'ring-orange-400');
+            };
+
+            return tile;
+        }
+
+        // 設置拖放目標槽
+        function setupDropTarget(slotEl) {
+            slotEl.ondragover = (e) => {
+                e.preventDefault();
+                slotEl.classList.add('active-target');
+            };
+            slotEl.ondragleave = () => {
+                slotEl.classList.remove('active-target');
+            };
+            slotEl.ondrop = (e) => {
+                e.preventDefault();
+                slotEl.classList.remove('active-target');
+                const data = JSON.parse(e.dataTransfer.getData('text/plain'));
+                if (data.stage === slotEl.dataset.stage) {
+                    fillSlot(slotEl.dataset.slot, data.text, data.id, slotEl.dataset.stage);
+                }
+            };
+        }
+
+        // 點選槽時填入或清除
+        function handleSlotClick(slotKey, stage) {
+            // 如果已有填入卡片，則清除並歸還牌庫
+            if (userAnswers[slotKey]) {
+                clearSlot(slotKey, stage);
+                return;
+            }
+
+            // 如果已有已選取的卡片，將其填入槽中
+            if (selectedTileData && selectedTileData.stage === stage) {
+                fillSlot(slotKey, selectedTileData.text, selectedTileData.id, stage);
+                selectedTileData.tileElement.classList.remove('ring-4', 'ring-orange-400');
+                selectedTileData = null;
+            }
+        }
+
+        // 將值填入 Slot
+        function fillSlot(slotKey, val, tileId, stage) {
+            // 若該 slot 原本有值，先退回舊卡片
+            if (userAnswers[slotKey]) {
+                clearSlot(slotKey, stage);
+            }
+
+            userAnswers[slotKey] = { val, tileId };
+            const slotEl = document.querySelector(`[data-slot="${slotKey}"]`);
+            if (slotEl) {
+                slotEl.innerText = val;
+                slotEl.classList.add('filled');
+            }
+
+            // 標記卡片為已使用
+            const tileEl = document.querySelector(`[data-id="${tileId}"]`);
+            if (tileEl) {
+                tileEl.classList.add('used');
+            }
+        }
+
+        // 清除 Slot 中的內容
+        function clearSlot(slotKey, stage) {
+            const answer = userAnswers[slotKey];
+            if (!answer) return;
+
+            const tileEl = document.querySelector(`[data-id="${answer.tileId}"]`);
+            if (tileEl) {
+                tileEl.classList.remove('used');
+            }
+
+            delete userAnswers[slotKey];
+            const slotEl = document.querySelector(`[data-slot="${slotKey}"]`);
+            if (slotEl) {
+                // 恢復原先默認標籤
+                const q = questionsData[currentQuestionIndex];
+                if (stage === '1') {
+                    const slotInfo = q.stage1.slots.find(s => s.key === slotKey);
+                    slotEl.innerText = slotInfo ? slotInfo.label : '?';
+                } else {
+                    slotEl.innerText = '?';
+                }
+                slotEl.classList.remove('filled');
+            }
+        }
+
+        // 驗算答案與計算分數
+        function verifyAnswer() {
+            const q = questionsData[currentQuestionIndex];
+            let isStage1Correct = true;
+            let isStage2Correct = true;
+
+            // 1. 檢查 Stage 1 (若目前為完整模式)
+            if (displayMode === 'all') {
+                for (let key in q.stage1.correct) {
+                    if (!userAnswers[key] || userAnswers[key].val !== q.stage1.correct[key]) {
+                        isStage1Correct = false;
+                        break;
+                    }
+                }
+            }
+
+            // 2. 檢查 Stage 2 算式
+            const eq1 = userAnswers['eq1'] ? userAnswers['eq1'].val : '';
+            const eqOp = userAnswers['eqOp'] ? userAnswers['eqOp'].val : '';
+            const eq2 = userAnswers['eq2'] ? userAnswers['eq2'].val : '';
+            const eqAns = userAnswers['eqAns'] ? userAnswers['eqAns'].val : '';
+
+            if (eq1 !== q.stage2.eq1 || eqOp !== q.stage2.eqOp || eq2 !== q.stage2.eq2 || eqAns !== q.stage2.eqAns) {
+                isStage2Correct = false;
+            }
+
+            // 回饋提示
+            if (isStage1Correct && isStage2Correct) {
+                playAudioTone(true);
+                scores[currentQuestionIndex] = 20; // 每題 20 分
+                updateTotalScore();
+
+                alertModal('🎉 答對了！你太棒了！', `算式【${q.stage2.eq1} ${q.stage2.eqOp} ${q.stage2.eq2} = ${q.stage2.eqAns}】完全正確！`);
+                document.getElementById('btn-next-q').classList.remove('hidden');
+            } else {
+                playAudioTone(false);
+                let msg = '答案還不太對喔！請再仔細檢查一下：';
+                if (displayMode === 'all' && !isStage1Correct) {
+                    msg += '\n• 第一步解題文字概念有誤。';
+                }
+                if (!isStage2Correct) {
+                    msg += '\n• 第二步算式或答案填寫有誤。';
+                }
+                alertModal('❌ 差一點點！再試試看', msg);
+            }
+        }
+
+        // 更新總分顯示
+        function updateTotalScore() {
+            const total = scores.reduce((a, b) => a + b, 0);
+            document.getElementById('score-display').innerText = total;
+        }
+
+        // 下一題
+        function nextQuestion() {
+            if (currentQuestionIndex < questionsData.length - 1) {
+                loadQuestion(currentQuestionIndex + 1);
+            } else {
+                showFinalResults();
+            }
+        }
+
+        // 重新開始全域挑戰
+        function restartAll() {
+            scores = Array(questionsData.length).fill(0);
+            updateTotalScore();
+            document.getElementById('result-modal').classList.add('hidden');
+            loadQuestion(0);
+        }
+
+        // 顯示最終結算 Modal
+        function showFinalResults() {
+            const total = scores.reduce((a, b) => a + b, 0);
+            document.getElementById('final-score').innerText = total;
+            
+            let stars = '⭐⭐⭐⭐⭐';
+            if (total < 60) stars = '⭐⭐⭐';
+            else if (total < 100) stars = '⭐⭐⭐⭐';
+            
+            document.getElementById('star-rating').innerText = stars;
+            document.getElementById('result-modal').classList.remove('hidden');
+        }
+
+        // 提示與對話框處理
+        function showHintModal() {
+            const q = questionsData[currentQuestionIndex];
+            document.getElementById('modal-hint-body').innerHTML = q.hint;
+            document.getElementById('hint-modal').classList.remove('hidden');
+        }
+
+        function closeHintModal() {
+            document.getElementById('hint-modal').classList.add('hidden');
+        }
+
+        function alertModal(title, message) {
+            document.getElementById('modal-hint-body').innerHTML = `<b class="text-orange-600">${title}</b><br><br>${message.replace(/\n/g, '<br>')}`;
+            document.getElementById('hint-modal').classList.remove('hidden');
+        }
+
+        // 重設當前題目
+        function resetCurrentQuestion() {
+            loadQuestion(currentQuestionIndex);
+        }
+
+        function resetSlotsUI() {
+            selectedTileData = null;
+            document.querySelectorAll('.draggable-tile').forEach(t => t.classList.remove('ring-4', 'ring-orange-400', 'used'));
+        }
+
+        // 切換顯示模式（完整 vs 只列算式）
+        function changeDisplayMode(mode) {
+            displayMode = mode;
+            const stage1El = document.getElementById('stage-1-workspace');
+            const btnAll = document.getElementById('btn-mode-all');
+            const btnEq = document.getElementById('btn-mode-eq');
+
+            if (mode === 'eq-only') {
+                stage1El.style.display = 'none';
+                btnEq.className = 'px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-500 text-white shadow transition';
+                btnAll.className = 'px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-100 text-orange-700 hover:bg-orange-200 transition';
+            } else {
+                stage1El.style.display = 'block';
+                btnAll.className = 'px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-500 text-white shadow transition';
+                btnEq.className = 'px-3 py-1.5 text-xs sm:text-sm rounded-lg font-bold bg-orange-100 text-orange-700 hover:bg-orange-200 transition';
+            }
+        }
+
+        // Web Audio API 音效合成器
+        function playAudioTone(isCorrect) {
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (isCorrect) {
+                    osc.frequency.setValueAtTime(523.25, ctx.currentTime); // C5
+                    osc.frequency.setValueAtTime(659.25, ctx.currentTime + 0.1); // E5
+                    osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.2); // G5
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.5);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.5);
+                } else {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, ctx.currentTime);
+                    osc.frequency.setValueAtTime(180, ctx.currentTime + 0.15);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.4);
+                    osc.start(ctx.currentTime);
+                    osc.stop(ctx.currentTime + 0.4);
+                }
+            } catch (e) {
+                // 音效不影響主要邏輯
+            }
+        }
+
+        // 語音朗讀題目 (Web Speech Synthesis API)
+        function speakQuestion() {
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const text = questionsData[currentQuestionIndex].text;
+                const utterance = new SpeechSynthesisUtterance(text);
+                utterance.lang = 'zh-HK'; // 粵語 / 中文
+                utterance.rate = 0.9;
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+    </script>
+</body>
+</html>
